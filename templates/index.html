@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validator — Startup idea diagnostics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="wrap">
+        <header class="masthead">
+            <div class="mark">VALIDATOR</div>
+            <div class="mark-sub">Startup idea diagnostics</div>
+        </header>
+
+        <section class="composer">
+            <label class="eyebrow" for="ideaInput">The idea</label>
+            <textarea
+                id="ideaInput"
+                placeholder="A platform that connects freelance designers with small businesses…"
+                rows="3"
+            ></textarea>
+            <div class="composer-foot">
+                <span class="hint">Ctrl + Enter to run</span>
+                <button id="analyzeBtn" onclick="analyzeIdea()">Run diagnostic</button>
+            </div>
+        </section>
+
+        <div id="loading" class="status" style="display: none;">
+            <span class="status-dot"></span>
+            <span id="statusText">Reading the market…</span>
+        </div>
+
+        <article id="results" class="report" style="display: none;">
+
+            <div class="verdict">
+                <div class="eyebrow">Verdict — likelihood of success</div>
+                <div class="verdict-figure">
+                    <span id="successScore">—</span><span class="unit">%</span>
+                </div>
+                <div class="meter"><div class="meter-fill" id="successBar"></div></div>
+                <p class="verdict-note" id="successReasoning"></p>
+                <div class="breakdown" id="breakdown"></div>
+                <details class="math">
+                    <summary>Show the math</summary>
+                    <div class="math-body" id="mathBody"></div>
+                </details>
+                <ul class="tags" id="successFactors"></ul>
+            </div>
+
+            <div class="cluster">
+                <div class="stat">
+                    <div class="eyebrow">Monetization</div>
+                    <div class="stat-value"><span id="monetizationScore">—</span><span class="scale">/10</span></div>
+                    <div class="bar"><div class="bar-fill" id="monetizationBar"></div></div>
+                </div>
+                <div class="stat">
+                    <div class="eyebrow">Technical difficulty</div>
+                    <div class="stat-value"><span id="difficultyScore">—</span><span class="scale">/10</span></div>
+                    <div class="bar"><div class="bar-fill" id="difficultyBar"></div></div>
+                </div>
+                <div class="stat">
+                    <div class="eyebrow">Market size</div>
+                    <div class="stat-value" id="marketValue">—</div>
+                    <div class="stat-meta" id="marketGrowth"></div>
+                    <div class="provenance" id="marketProvenance"></div>
+                </div>
+            </div>
+
+            <section class="block">
+                <div class="eyebrow">Market</div>
+                <p id="marketExplanation" class="prose"></p>
+            </section>
+
+            <section class="block">
+                <div class="eyebrow">Revenue streams</div>
+                <ul class="rows" id="revenueStreams"></ul>
+                <p id="monetizationAnalysis" class="prose"></p>
+            </section>
+
+            <section class="block">
+                <div class="eyebrow">Build requirements</div>
+                <div class="split">
+                    <div>
+                        <div class="sub">Challenges</div>
+                        <ul class="rows" id="technicalChallenges"></ul>
+                    </div>
+                    <div>
+                        <div class="sub">Skills needed</div>
+                        <ul class="rows" id="requiredSkills"></ul>
+                    </div>
+                </div>
+            </section>
+
+            <section class="block">
+                <div class="eyebrow">Competitors</div>
+                <ul class="rows" id="competitorsList"></ul>
+                <div id="competitorDetails" class="scrape"></div>
+            </section>
+
+            <section class="block">
+                <div class="eyebrow">Weaknesses &amp; risks</div>
+                <ul class="rows" id="weaknessesList"></ul>
+            </section>
+
+            <section class="block">
+                <div class="eyebrow">Pricing</div>
+                <div class="pricing-model" id="pricingModel"></div>
+                <ul class="rows" id="pricingTiers"></ul>
+                <p id="pricingRationale" class="prose"></p>
+            </section>
+
+            <section class="block" id="sourcesBlock">
+                <div class="eyebrow">Sources</div>
+                <div id="sourcesList"></div>
+                <p class="sources-note">Sources marked <span class="badge verified">Verified</span> were scraped from live search results and link to the real page. The rest are AI-suggested starting points, not confirmed citations — those links run a search so you can check the figure yourself.</p>
+            </section>
+
+        </article>
+    </div>
+
+    <script>
+        const STATUS_LINES = [
+            "Reading the market…",
+            "Sizing the opportunity…",
+            "Scanning competitors…",
+            "Scraping competitor sites…",
+            "Weighing the risks…"
+        ];
+        let statusTimer = null;
+
+        function cycleStatus() {
+            let i = 0;
+            const el = document.getElementById('statusText');
+            statusTimer = setInterval(() => {
+                i = (i + 1) % STATUS_LINES.length;
+                el.textContent = STATUS_LINES[i];
+            }, 3500);
+        }
+
+        async function analyzeIdea() {
+            const idea = document.getElementById('ideaInput').value.trim();
+            if (!idea) {
+                document.getElementById('ideaInput').focus();
+                return;
+            }
+
+            document.getElementById('statusText').textContent = STATUS_LINES[0];
+            document.getElementById('loading').style.display = 'flex';
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('analyzeBtn').disabled = true;
+            cycleStatus();
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ idea })
+                });
+                const data = await response.json();
+                displayResults(data);
+            } catch (error) {
+                document.getElementById('statusText').textContent =
+                    "Diagnostic failed — check the server and try again.";
+            } finally {
+                clearInterval(statusTimer);
+                document.getElementById('analyzeBtn').disabled = false;
+            }
+        }
+
+        function scoreClass(pct) {
+            if (pct >= 66) return 'good';
+            if (pct >= 40) return 'mid';
+            return 'low';
+        }
+
+        function li(items) {
+            return (items || []).map(x => `<li>${x}</li>`).join('');
+        }
+
+        function renderBreakdown(b, mkt) {
+            const el = document.getElementById('breakdown');
+            if (!b) { el.innerHTML = ''; return; }
+            const rows = [
+                ['Market opportunity', b.market_opportunity],
+                ['Monetization', b.monetization],
+                ['Competition', b.competition],
+                ['Feasibility', b.feasibility],
+                ['Risk profile', b.risk]
+            ];
+            el.innerHTML = rows.map(([label, v]) => {
+                const pct = Math.round((v || 0) * 100);
+                return `<div class="factor">
+                    <span class="factor-name">${label}</span>
+                    <span class="factor-track"><span class="factor-fill ${scoreClass(pct)}" style="width:${pct}%"></span></span>
+                    <span class="factor-val">${pct}</span>
+                </div>`;
+            }).join('');
+
+            renderMath(b, mkt);
+        }
+
+        function renderProvenance(mkt) {
+            const el = document.getElementById('marketProvenance');
+            if (mkt.verified) {
+                const n = mkt.n_figures || 0;
+                el.innerHTML = `<span class="badge verified">Verified</span>
+                    <span class="prov-text">median of ${n} published figures · ${mkt.source_domain || 'web'}</span>`;
+            } else {
+                el.innerHTML = `<span class="badge estimated">AI estimate</span>
+                    <span class="prov-text">no published figure found</span>`;
+            }
+        }
+
+        function renderSources(sources) {
+            const block = document.getElementById('sourcesBlock');
+            const el = document.getElementById('sourcesList');
+            if (!sources || !sources.length) {
+                block.style.display = 'none';
+                return;
+            }
+            block.style.display = 'block';
+            el.innerHTML = sources.map(src => {
+                // Verified sources carry a real scraped URL; AI-suggested ones
+                // only get a search query, so we link to the search itself.
+                const hasReal = !!src.url;
+                const href = hasReal
+                    ? src.url
+                    : 'https://www.google.com/search?q=' + encodeURIComponent(src.search || src.claim || '');
+                const linkText = hasReal ? 'Open source &rarr;' : 'Verify &rarr;';
+                const badge = src.verified ? '<span class="badge verified">Verified</span>' : '';
+                const detail = src.detail ? ` — ${src.detail}` : '';
+                return `<div class="source-item">
+                    <div class="source-claim">${badge}${src.claim || 'Reference'}</div>
+                    <div class="source-meta">
+                        <span class="source-pub">${src.publisher || 'Unknown'}${detail}</span>
+                        <a class="source-link" href="${href}" target="_blank" rel="noopener">${linkText}</a>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function fmtMoney(n) {
+            if (!n) return 'unknown';
+            if (n >= 1e12) return '$' + (n / 1e12).toFixed(1) + 'T';
+            if (n >= 1e9) return '$' + (n / 1e9).toFixed(1) + 'B';
+            if (n >= 1e6) return '$' + (n / 1e6).toFixed(1) + 'M';
+            return '$' + n.toLocaleString();
+        }
+
+        function renderMath(b, mkt) {
+            const el = document.getElementById('mathBody');
+            if (!b || !b.weights) { el.innerHTML = ''; return; }
+            mkt = mkt || {};
+            const w = b.weights;
+            const inp = b.inputs || {};
+
+            const terms = [
+                ['market_opportunity', 'Market opportunity', b.market_opportunity],
+                ['monetization', 'Monetization', b.monetization],
+                ['competition', 'Competition', b.competition],
+                ['feasibility', 'Feasibility', b.feasibility],
+                ['risk', 'Risk profile', b.risk]
+            ];
+
+            const inputsLine =
+                `TAM ${fmtMoney(inp.tam_usd)} · growth ${inp.growth_pct ?? '?'}% · ` +
+                `monetization ${inp.monetization_10 ?? '?'}/10 · difficulty ${inp.difficulty_10 ?? '?'}/10 · ` +
+                `${inp.competitors ?? 0} competitors · ${inp.weaknesses ?? 0} weaknesses`;
+
+            const sumLine = terms
+                .map(([k, , v]) => `${w[k].toFixed(2)}×${(v ?? 0).toFixed(2)}`)
+                .join('  +  ');
+
+            const composite = b.composite ?? 0;
+
+            el.innerHTML = `
+                <div class="math-row"><span class="math-k">Inputs</span><span class="math-v">${inputsLine}</span></div>
+                <div class="math-row"><span class="math-k">Weighted sum</span><span class="math-v">S = ${sumLine}</span></div>
+                <div class="math-row"><span class="math-k"></span><span class="math-v">S = <strong>${composite.toFixed(3)}</strong></span></div>
+                <div class="math-row"><span class="math-k">Logistic</span><span class="math-v">100 / (1 + e^(−6 × (${composite.toFixed(3)} − 0.5)))</span></div>
+                <div class="math-note">${provenanceNote(mkt)} Each factor is normalized to 0–1, weighted, then passed through a logistic curve so the verdict is decisive rather than clustered near 50%.</div>
+            `;
+        }
+
+        function provenanceNote(mkt) {
+            if (mkt.verified) {
+                return `TAM and growth are the median of ${mkt.n_figures || 0} figures scraped from ` +
+                       `published market reports (searched: <em>"${mkt.search_query || ''}"</em>). ` +
+                       `The remaining inputs are AI estimates.`;
+            }
+            return `No published market figure was found, so TAM and growth are AI estimates.`;
+        }
+
+        function displayResults(data) {
+            clearInterval(statusTimer);
+            document.getElementById('loading').style.display = 'none';
+
+            // Verdict
+            const success = parseFloat(data.likelihood_of_success.score) || 0;
+            const s = document.getElementById('successScore');
+            s.textContent = Math.round(success);
+            const bar = document.getElementById('successBar');
+            bar.style.width = success + '%';
+            bar.className = 'meter-fill ' + scoreClass(success);
+            document.getElementById('successReasoning').textContent =
+                data.likelihood_of_success.reasoning || '';
+            renderBreakdown(data.likelihood_of_success.breakdown, data.market_size);
+            document.getElementById('successFactors').innerHTML =
+                (data.likelihood_of_success.factors || []).map(f => `<li>${f}</li>`).join('');
+
+            // Monetization
+            const mon = parseFloat(data.monetization_score.score) || 0;
+            document.getElementById('monetizationScore').textContent = mon;
+            const mBar = document.getElementById('monetizationBar');
+            mBar.style.width = (mon * 10) + '%';
+            mBar.className = 'bar-fill ' + scoreClass(mon * 10);
+            document.getElementById('revenueStreams').innerHTML = li(data.monetization_score.revenue_streams);
+            document.getElementById('monetizationAnalysis').textContent = data.monetization_score.analysis || '';
+
+            // Technical difficulty — higher is worse, so invert the color signal
+            const diff = parseFloat(data.technical_difficulty.score) || 0;
+            document.getElementById('difficultyScore').textContent = diff;
+            const dBar = document.getElementById('difficultyBar');
+            dBar.style.width = (diff * 10) + '%';
+            dBar.className = 'bar-fill ' + scoreClass(100 - diff * 10);
+            document.getElementById('technicalChallenges').innerHTML = li(data.technical_difficulty.challenges);
+            document.getElementById('requiredSkills').innerHTML = li(data.technical_difficulty.required_skills);
+
+            // Market
+            const mkt = data.market_size || {};
+            document.getElementById('marketValue').textContent = mkt.value || '—';
+            document.getElementById('marketGrowth').textContent =
+                mkt.growth_rate ? 'Growth ' + mkt.growth_rate : '';
+            document.getElementById('marketExplanation').textContent = mkt.explanation || '';
+            renderProvenance(mkt);
+
+            // Competitors
+            document.getElementById('competitorsList').innerHTML = li(data.competitors);
+            const detailEl = document.getElementById('competitorDetails');
+            if (data.competitor_details && data.competitor_details.length) {
+                let html = '<div class="sub">Scraped from the web</div>';
+                data.competitor_details.forEach(comp => {
+                    html += `<div class="scrape-item"><div class="scrape-name">${comp.name}</div>`;
+                    if (comp.website) {
+                        html += `<a class="scrape-link" href="${comp.website}" target="_blank" rel="noopener">${comp.website}</a>`;
+                    }
+                    if (comp.info && comp.info.description) {
+                        html += `<div class="scrape-desc">${comp.info.description}</div>`;
+                    }
+                    if (comp.info && comp.info.has_pricing) {
+                        html += `<div class="scrape-price">${comp.info.pricing_hint}</div>`;
+                    }
+                    html += `</div>`;
+                });
+                detailEl.innerHTML = html;
+            } else {
+                detailEl.innerHTML = '';
+            }
+
+            // Weaknesses
+            document.getElementById('weaknessesList').innerHTML = li(data.weaknesses);
+
+            // Pricing
+            document.getElementById('pricingModel').textContent = data.pricing_suggestions.model || '';
+            document.getElementById('pricingTiers').innerHTML = li(data.pricing_suggestions.tiers);
+            document.getElementById('pricingRationale').textContent = data.pricing_suggestions.rationale || '';
+
+            // Sources
+            renderSources(data.sources);
+
+            const results = document.getElementById('results');
+            results.style.display = 'block';
+            results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        document.getElementById('ideaInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                analyzeIdea();
+            }
+        });
+    </script>
+</body>
+</html>
