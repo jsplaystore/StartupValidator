@@ -4,7 +4,7 @@ AI-powered startup idea analyzer. Given a one-line pitch, it returns a structure
 
 ## Features
 
-- Likelihood of success, computed deterministically from sub-scores (not just an LLM guess)
+- Likelihood of success, computed deterministically from sub-scores
 - Monetization score and technical difficulty rating
 - Market size and growth rate, verified against real published figures where possible
 - Competitor list with web-scraped details (website, description, pricing hints)
@@ -83,7 +83,3 @@ StartupValidator/
 - Web scraping can be blocked by some sites
 - Search results can vary run to run
 - Groq API has rate limits on the free tier
-
-## License
-
-MIT
