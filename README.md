@@ -4,7 +4,7 @@ AI-powered startup idea analyzer. Given a one-line pitch, it returns a structure
 
 ## Features
 
-- Likelihood of success, computed deterministically from sub-scores
+- Likelihood of success, computed deterministically from sub-scores, proprietary mathematics.
 - Monetization score and technical difficulty rating
 - Market size and growth rate, verified against real published figures where possible
 - Competitor list with web-scraped details (website, description, pricing hints)
@@ -19,40 +19,6 @@ AI-powered startup idea analyzer. Given a one-line pitch, it returns a structure
 - Competitor scraping: BeautifulSoup, Requests
 - Frontend: HTML, CSS, JavaScript
 
-## Setup
-
-### 1. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 2. Get a Groq API key
-
-1. Go to https://console.groq.com
-2. Sign up
-3. Create an API key
-
-### 3. Configure environment
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and set:
-
-```
-GROQ_API_KEY=your_actual_groq_api_key_here
-```
-
-### 4. Run
-
-```bash
-python app.py
-```
-
-Open http://localhost:5000
-
 ## How It Works
 
 1. User submits a startup idea via the web form.
@@ -62,24 +28,8 @@ Open http://localhost:5000
 5. `scraper.py` scrapes basic info for the top competitors.
 6. Results are rendered in the UI.
 
-## Project Structure
-
-```
-StartupValidator/
-├── app.py              # Flask backend
-├── scoring.py           # Deterministic success scoring
-├── market_research.py   # Real market-size lookup
-├── scraper.py            # Competitor scraping
-├── requirements.txt
-├── .env.example
-├── templates/
-│   └── index.html
-└── static/
-    └── style.css
-```
 
 ## Limitations
 
 - Web scraping can be blocked by some sites
 - Search results can vary run to run
-- Groq API has rate limits on the free tier
