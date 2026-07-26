@@ -1,35 +1,7 @@
-# Startup Validator
+Startup Validator is a small web app that takes a one‑line startup pitch and turns it into a structured breakdown. It looks at things like market size, competition, monetization potential, technical difficulty, and general risk factors. It also produces a “likelihood of success” score based on a deterministic formula, not on LLM guesswork.
 
-AI-powered startup idea analyzer. Given a one-line pitch, it returns a structured analysis: competitors, market size, weaknesses, pricing suggestions, and a computed likelihood-of-success score.
+The flow is pretty simple: the user submits an idea, the Groq Llama 3.3 model analyzes it and returns JSON, and then a few Python modules refine that output. One grabs real market‑size numbers from search results, another computes the final score, and another scrapes competitor info. The frontend just displays everything cleanly.
 
-## Features
+Tech-wise, it’s a Flask backend with Groq for the AI part. Market data comes from Mojeek search results, which get parsed for dollar amounts and CAGR. Competitor info is scraped with BeautifulSoup and Requests. The UI is plain HTML/CSS/JS.
 
-- Likelihood of success, computed deterministically from sub-scores, proprietary mathematics.
-- Monetization score and technical difficulty rating
-- Market size and growth rate, verified against real published figures where possible
-- Competitor list with web-scraped details (website, description, pricing hints)
-- Weaknesses and risk severity
-- Pricing model suggestions with rationale
-
-## Tech Stack
-
-- Backend: Flask (Python)
-- AI: Groq API (Llama 3.3 70B)
-- Market data: scraped search results (Mojeek), parsed for dollar figures and CAGR
-- Competitor scraping: BeautifulSoup, Requests
-- Frontend: HTML, CSS, JavaScript
-
-## How It Works
-
-1. User submits a startup idea via the web form.
-2. Groq analyzes the idea across multiple dimensions and returns structured JSON.
-3. `market_research.py` searches for real published market-size figures and overwrites the LLM's estimate when found.
-4. `scoring.py` computes a deterministic success score from the sub-signals.
-5. `scraper.py` scrapes basic info for the top competitors.
-6. Results are rendered in the UI.
-
-
-## Limitations
-
-- Web scraping can be blocked by some sites
-- Search results can vary run to run
+There are a couple limitations: some sites block scraping, and search results aren’t always consistent between runs. But overall, it gives a quick, research‑backed snapshot of whether a startup idea has legs.
